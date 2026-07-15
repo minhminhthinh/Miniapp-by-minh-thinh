@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>C17Tools Shop</title>
+    <!-- SDK kết nối với Telegram -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #ffffff);
+            --text-color: var(--tg-theme-text-color, #222222);
+            --btn-color: var(--tg-theme-button-color, #248bcf);
+            --btn-text: var(--tg-theme-button-text-color, #ffffff);
+            --card-bg: var(--tg-theme-secondary-bg-color, #f1f1f1);
+        }
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0; padding: 15px;
+        }
+        .header { text-align: center; margin-bottom: 20px; }
+        .header h1 { font-size: 20px; color: var(--btn-color); margin: 0; }
+        .product-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .product-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        }
+        .product-card img { width: 100%; border-radius: 8px; max-height: 120px; object-fit: cover; }
+        .product-card h3 { font-size: 14px; margin: 8px 0 4px; height: 38px; overflow: hidden; }
+        .product-card p { font-weight: bold; color: var(--btn-color); margin: 4px 0 8px; }
+        .btn-buy {
+            background: var(--btn-color);
+            color: var(--btn-text);
+            border: none; width: 100%; padding: 8px;
+            border-radius: 6px; font-weight: bold; cursor: pointer;
+        }
+        .footer { font-size: 11px; text-align: center; color: gray; margin-top: 25px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🚀 C17TOOLS AUTOMATION</h1>
+        <p style="font-size: 12px; margin: 4px 0 0 0;">Hệ thống mua bán phím tắt tự động 24/7</p>
+    </div>
+
+    <!-- Vòng lặp lấy sản phẩm từ Backend Flask truyền sang -->
+    <div class="product-grid">
+        {% for p in products %}
+        <div class="product-card">
+            <img src="{{ p.image }}" alt="{{ p.name }}">
+            <h3>{{ p.name }}</h3>
+            <p>{{ "{:,.0f}".format(p.price) }}đ</p>
+            <button class="btn-buy" onclick="buyProduct('{{ p.id }}', '{{ p.name }}', {{ p.price }})">Mua Ngay</button>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="footer" id="user-display">Đang đồng bộ dữ liệu Telegram...</div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand(); // Mở app tràn màn hình điện thoại
+
+        // Nhận diện thông tin User từ Telegram gửi qua
+        const user = tg.initDataUnsafe?.user;
+        if (user) {
+            document.getElementById('user-display').innerText = `Khách hàng: ${user.first_name} | ID: ${user.id}`;
+        }
+
+        function buyProduct(id, name, price) {
+            tg.showConfirm(`Xác nhận mua đơn hàng [${name}] với giá ${price.toLocaleString()}đ chứ?`, (confirmed) => {
+                if (confirmed) {
+                    // Gửi lệnh thanh toán lên API Backend Flask
+                    fetch('/api/checkout', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            user_id: user ? user.id : "Ẩn danh",
+                            product_id: id,
+                            price: price
+                        })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        tg.showAlert(`✅ ${data.message}`);
+                        tg.close(); // Đóng Mini app sau khi xong giao dịch
+                    })
+                    .catch(err => {
+                        tg.showAlert("❌ Lỗi kết nối đến máy chủ thanh toán!");
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>
